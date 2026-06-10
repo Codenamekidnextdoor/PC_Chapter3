@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 3 — Parallel Algorithm Design</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@300;400;500;600;700;900&display=swap');
+
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --card:     #1c2333;
+    --border:   #30363d;
+    --accent1:  #58a6ff;  /* blue – shared memory */
+    --accent2:  #3fb950;  /* green – distributed */
+    --accent3:  #d2a8ff;  /* purple – algorithm design */
+    --accent4:  #ffa657;  /* orange – race condition / danger */
+    --accent5:  #ff7b72;  /* red – warnings */
+    --yellow:   #e3b341;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --code-bg:  #0d1117;
+    --r: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    padding: 0 0 80px;
+  }
+
+  /* ── HEADER ── */
+  .page-header {
+    background: linear-gradient(135deg, #0d1117 0%, #1c2a4a 60%, #0d1117 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 56px 40px 40px;
+    text-align: center;
+  }
+  .page-header .tag {
+    display: inline-block;
+    background: rgba(88,166,255,.15);
+    color: var(--accent1);
+    border: 1px solid rgba(88,166,255,.3);
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    padding: 4px 14px;
+    margin-bottom: 16px;
+  }
+  .page-header h1 {
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 900;
+    letter-spacing: -.02em;
+    background: linear-gradient(135deg, var(--accent1) 0%, var(--accent3) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1.1;
+  }
+  .page-header p {
+    color: var(--muted);
+    margin-top: 12px;
+    font-size: 14px;
+  }
+
+  /* ── LAYOUT ── */
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  /* ── SECTION HEADER ── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 48px 0 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-num {
+    background: var(--accent1);
+    color: #000;
+    font-weight: 800;
+    font-size: 12px;
+    border-radius: 6px;
+    padding: 3px 10px;
+    flex-shrink: 0;
+  }
+  .section-header h2 {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 22px 26px;
+    margin-bottom: 18px;
+  }
+  .card h3 {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent1);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card h3::before {
+    content: '';
+    display: inline-block;
+    width: 3px;
+    height: 16px;
+    background: var(--accent1);
+    border-radius: 2px;
+  }
+
+  /* ── GRID ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  @media(max-width:700px){ .grid-2,.grid-3 { grid-template-columns: 1fr; } }
+
+  /* ── MEMORY BOX ── */
+  .memory-box {
+    background: linear-gradient(135deg, rgba(210,168,255,.08), rgba(88,166,255,.06));
+    border: 1px solid rgba(210,168,255,.3);
+    border-radius: var(--r);
+    padding: 18px 22px;
+    margin: 14px 0;
+  }
+  .memory-box .label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+    color: var(--accent3);
+    margin-bottom: 8px;
+  }
+  .memory-box .acronym {
+    font-size: 28px;
+    font-weight: 900;
+    color: var(--accent3);
+    letter-spacing: .05em;
+    margin-bottom: 6px;
+  }
+  .memory-box p { font-size: 13px; color: var(--muted); }
+  .memory-box ul { list-style: none; padding: 0; }
+  .memory-box ul li {
+    font-size: 13px;
+    padding: 3px 0;
+    display: flex;
+    gap: 10px;
+  }
+  .memory-box ul li span:first-child {
+    color: var(--accent3);
+    font-weight: 800;
+    min-width: 26px;
+  }
+
+  /* ── WARNING / DANGER ── */
+  .danger-box {
+    background: rgba(255,123,114,.07);
+    border: 1px solid rgba(255,123,114,.3);
+    border-radius: var(--r);
+    padding: 16px 20px;
+    margin: 12px 0;
+  }
+  .danger-box .label {
+    font-size: 10px; font-weight: 700;
+    letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent5); margin-bottom: 6px;
+  }
+  .danger-box p { font-size: 13px; color: #ffd0cc; }
+
+  /* ── SUCCESS BOX ── */
+  .success-box {
+    background: rgba(63,185,80,.07);
+    border: 1px solid rgba(63,185,80,.3);
+    border-radius: var(--r);
+    padding: 16px 20px;
+    margin: 12px 0;
+  }
+  .success-box .label {
+    font-size: 10px; font-weight: 700;
+    letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent2); margin-bottom: 6px;
+  }
+  .success-box p { font-size: 13px; color: #b8f5c0; }
+
+  /* ── CODE ── */
+  pre, code {
+    font-family: 'JetBrains Mono', monospace;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 22px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 12px 0;
+  }
+  .kw   { color: #ff7b72; }   /* keyword */
+  .fn   { color: #d2a8ff; }   /* function */
+  .cm   { color: #8b949e; font-style: italic; }  /* comment */
+  .str  { color: #a5d6ff; }   /* string */
+  .num  { color: #79c0ff; }   /* number */
+  .var  { color: #ffa657; }   /* variable */
+
+  /* ── DIAGRAM WRAPPER ── */
+  .diagram-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 24px;
+    margin: 20px 0;
+    text-align: center;
+  }
+  .diagram-wrap .caption {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 12px;
+    font-style: italic;
+  }
+
+  /* ── TABLE ── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin: 14px 0;
+  }
+  th {
+    background: var(--surface);
+    color: var(--accent1);
+    font-weight: 700;
+    padding: 10px 14px;
+    text-align: left;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  td {
+    padding: 9px 14px;
+    border: 1px solid var(--border);
+    vertical-align: top;
+    color: var(--text);
+  }
+  tr:nth-child(even) td { background: rgba(255,255,255,.02); }
+
+  /* ── CHIP BADGES ── */
+  .chip {
+    display: inline-block;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    margin: 1px 3px;
+  }
+  .chip-blue   { background: rgba(88,166,255,.15);  color: var(--accent1); }
+  .chip-green  { background: rgba(63,185,80,.15);   color: var(--accent2); }
+  .chip-purple { background: rgba(210,168,255,.15); color: var(--accent3); }
+  .chip-orange { background: rgba(255,166,87,.15);  color: var(--accent4); }
+  .chip-red    { background: rgba(255,123,114,.15); color: var(--accent5); }
+
+  /* ── FORMULA ── */
+  .formula-box {
+    background: rgba(88,166,255,.07);
+    border: 1px solid rgba(88,166,255,.25);
+    border-radius: 8px;
+    padding: 16px 22px;
+    margin: 12px 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: var(--accent1);
+    text-align: center;
+  }
+  .formula-box .note {
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+    text-align: center;
+  }
+
+  /* ── STEP LIST ── */
+  .steps { list-style: none; padding: 0; }
+  .steps li {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .steps li:last-child { border-bottom: none; }
+  .step-num {
+    background: var(--accent1);
+    color: #000;
+    font-weight: 900;
+    font-size: 11px;
+    min-width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .step-content h4 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent1);
+    margin-bottom: 4px;
+  }
+  .step-content p { font-size: 13px; color: var(--muted); }
+
+  /* ── PILL HEADERS ── */
+  .pill-header {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(88,166,255,.12);
+    border: 1px solid rgba(88,166,255,.25);
+    border-radius: 20px;
+    padding: 5px 16px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent1);
+    margin-bottom: 12px;
+  }
+
+  ul.notes-list {
+    list-style: none;
+    padding: 0;
+  }
+  ul.notes-list li {
+    padding: 6px 0 6px 20px;
+    position: relative;
+    font-size: 14px;
+    color: var(--text);
+    border-bottom: 1px solid rgba(48,54,61,.5);
+  }
+  ul.notes-list li:last-child { border-bottom: none; }
+  ul.notes-list li::before {
+    content: '▸';
+    color: var(--accent1);
+    position: absolute;
+    left: 0;
+    top: 7px;
+    font-size: 11px;
+  }
+
+  /* ── SVG OVERRIDE ── */
+  svg text { font-family: 'Inter', sans-serif; }
+
+  /* ── HIGHLIGHT ── */
+  mark {
+    background: rgba(227,179,65,.2);
+    color: var(--yellow);
+    padding: 0 3px;
+    border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+
+<!-- =============================== PAGE HEADER =============================== -->
+<div class="page-header">
+  <div class="tag">COMS3008A · Parallel Computing</div>
+  <h1>Chapter 3<br>Parallel Algorithm Design</h1>
+  <p>Shared Memory · Distributed Memory · DAMO Framework · Race Conditions · Speedup Analysis</p>
+</div>
+
+<div class="container">
+
+<!-- =============================== QUICK NAV =============================== -->
+<div class="card" style="margin-top:32px">
+  <h3>📌 What's in this chapter?</h3>
+  <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+    <span class="chip chip-blue">§3.1 Shared vs Distributed Memory</span>
+    <span class="chip chip-purple">§3.1.1 Shared Memory Programming</span>
+    <span class="chip chip-green">§3.1.2 Distributed Memory Programming</span>
+    <span class="chip chip-orange">§3.2 Parallel Algorithm Design (DAMO)</span>
+    <span class="chip chip-blue">§3.2.1 Grid Example + Speedup</span>
+    <span class="chip chip-red">§3.2.2 Histogram & Race Condition</span>
+  </div>
+</div>
+
+<!-- ============================= MEMORY AID ============================= -->
+<div class="memory-box" style="margin-top:28px">
+  <div class="label">🧠 Master Mnemonic — The Whole Chapter</div>
+  <div class="acronym">S·D — DAMO</div>
+  <ul>
+    <li><span>S</span> Shared memory (implicit comms via shared vars)</li>
+    <li><span>D</span> Distributed memory (explicit messages / MPI)</li>
+    <li><span>D</span> Decompose — break problem into fine tasks</li>
+    <li><span>A</span> Assign — give tasks to workers (load balance!)</li>
+    <li><span>M</span> Manage (Orchestrate) — communicate & synchronise</li>
+    <li><span>O</span> Off-load (Map) — processes → physical processors</li>
+  </ul>
+</div>
+
+<!-- ============================= §3.1 ============================= -->
+<div class="section-header">
+  <span class="section-num">3.1</span>
+  <h2>Shared Memory vs Distributed Memory</h2>
+</div>
+
+<p style="margin-bottom:16px; color:var(--muted)">
+  Two fundamental ways physical memory is organised in parallel computers. The choice shapes
+  everything from how threads communicate to scalability costs.
+</p>
+
+<div class="grid-2">
+  <div class="card">
+    <h3 style="color:var(--accent1)">Shared Memory</h3>
+    <ul class="notes-list">
+      <li>All PEs access the <mark>same address space</mark></li>
+      <li>Communication via <mark>shared variables</mark> — implicit</li>
+      <li>Easier to program</li>
+      <li><strong>Bus:</strong> cheap but bandwidth bottleneck</li>
+      <li><strong>Crossbar:</strong> fast but expensive (O(n²) wires)</li>
+      <li>Examples: OpenMP, Pthreads</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3 style="color:var(--accent2)">Distributed Memory</h3>
+    <ul class="notes-list">
+      <li>Each PE has only <mark>local memory</mark></li>
+      <li>Communication via <mark>explicit messages</mark> — MPI</li>
+      <li>Harder to program</li>
+      <li>More scalable for <strong>huge datasets</strong></li>
+      <li><strong>Hypercube / 2D Mesh:</strong> scalable in cost AND performance</li>
+      <li>Examples: MPI clusters</li>
+    </ul>
+  </div>
+</div>
+
+<!-- Scalability table -->
+<div class="card" style="margin-top:4px">
+  <h3>Scalability Quick Reference</h3>
+  <table>
+    <thead>
+      <tr><th>Network Topology</th><th>Cost Scalable?</th><th>Perf Scalable?</th><th>Memory Type</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Bus</td><td>✅ Yes</td><td>❌ No (bandwidth limit)</td><td>Shared</td></tr>
+      <tr><td>Fully Connected Crossbar</td><td>❌ No (O(n²))</td><td>✅ Yes</td><td>Shared</td></tr>
+      <tr><td>Hypercube</td><td>✅ Yes</td><td>✅ Yes</td><td>Distributed</td></tr>
+      <tr><td>2D Mesh</td><td>✅ Yes</td><td>✅ Yes</td><td>Distributed</td></tr>
+    </tbody>
+  </table>
+  <p style="font-size:12px; color:var(--muted); margin-top:6px">💡 Memory tip: <mark>HyperMesh = Best of Both</mark> — both Hypercube and 2D Mesh scale well on both dimensions.</p>
+</div>
+
+<!-- Figure 3.1 — Bus shared memory diagram -->
+<div class="diagram-wrap">
+  <svg viewBox="0 0 700 160" xmlns="http://www.w3.org/2000/svg" style="max-width:700px;width:100%">
+    <!-- Bus line -->
+    <line x1="60" y1="100" x2="640" y2="100" stroke="#58a6ff" stroke-width="6" stroke-linecap="round"/>
+    <text x="350" y="125" text-anchor="middle" fill="#58a6ff" font-size="13" font-weight="700">SHARED BUS</text>
+    <!-- PEs -->
+    <g id="pe" transform="translate(80,20)">
+      <rect width="60" height="40" rx="6" fill="#1c2333" stroke="#58a6ff" stroke-width="1.5"/>
+      <text x="30" y="25" text-anchor="middle" fill="#e6edf3" font-size="12" font-weight="600">PE 0</text>
+      <line x1="30" y1="40" x2="30" y2="60" stroke="#58a6ff" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(220,20)">
+      <rect width="60" height="40" rx="6" fill="#1c2333" stroke="#58a6ff" stroke-width="1.5"/>
+      <text x="30" y="25" text-anchor="middle" fill="#e6edf3" font-size="12" font-weight="600">PE 1</text>
+      <line x1="30" y1="40" x2="30" y2="60" stroke="#58a6ff" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(360,20)">
+      <rect width="60" height="40" rx="6" fill="#1c2333" stroke="#58a6ff" stroke-width="1.5"/>
+      <text x="30" y="25" text-anchor="middle" fill="#e6edf3" font-size="12" font-weight="600">PE 2</text>
+      <line x1="30" y1="40" x2="30" y2="60" stroke="#58a6ff" stroke-width="1.5"/>
+    </g>
+    <g transform="translate(500,20)">
+      <rect width="60" height="40" rx="6" fill="#1c2333" stroke="#58a6ff" stroke-width="1.5"/>
+      <text x="30" y="25" text-anchor="middle" fill="#e6edf3" font-size="12" font-weight="600">PE 3</text>
+      <line x1="30" y1="40" x2="30" y2="60" stroke="#58a6ff" stroke-width="1.5"/>
+    </g>
+  </svg>
+  <div class="caption">Figure 3.1 — Bus-based shared memory system. All PEs share one bus → bandwidth bottleneck at scale.</div>
+</div>
+
+<!-- Figure 3.2 — Crossbar and 2D mesh -->
+<div class="diagram-wrap">
+  <svg viewBox="0 0 700 240" xmlns="http://www.w3.org/2000/svg" style="max-width:700px;width:100%">
+    <!-- Label (a) Crossbar -->
+    <text x="175" y="20" text-anchor="middle" fill="#d2a8ff" font-size="13" font-weight="700">(a) Fully Connected Crossbar</text>
+    <!-- Memory modules at bottom -->
+    <rect x="60" y="190" width="50" height="30" rx="5" fill="#1c2333" stroke="#d2a8ff" stroke-width="1.5"/>
+    <text x="85" y="210" text-anchor="middle" fill="#d2a8ff" font-size="11">M0</text>
+    <rect x="130" y="190" width="50" height="30" rx="5" fill="#1c2333" stroke="#d2a8ff" stroke-width="1.5"/>
+    <text x="155" y="210" text-anchor="middle" fill="#d2a8ff" font-size="11">M1</text>
+    <rect x="200" y="190" width="50" height="30" rx="5" fill="#1c2333" stroke="#d2a8ff" stroke-width="1.5"/>
+    <text x="225" y="210" text-anchor="middle" fill="#d2a8ff" font-size="11">M2</text>
+    <!-- PEs at top -->
+    <rect x="60" y="30" width="50" height="30" rx="5" fill="#1c2333" stroke="#58a6ff" stroke-width="1.5"/>
+    <text x="85" y="50" text-anchor="middle" fill="#58a6ff" font-size="11">PE0</text>
+    <rect x="130" y="30" width="50" height="30" rx="5" fill="#1c2333" stroke="#58a6ff" stroke-width="1.5"/>
+    <text x="155" y="50" text-anchor="middle" fill="#58a6ff" font-size="11">PE1</text>
+    <rect x="200" y="30" width="50" height="30" rx="5" fill="#1c2333" stroke="#58a6ff" stroke-width="1.5"/>
+    <text x="225" y="50" text-anchor="middle" fill="#58a6ff" font-size="11">PE2</text>
+    <!-- Cross connections -->
+    <line x1="85" y1="60" x2="85" y2="190" stroke="#d2a8ff" stroke-width="1" opacity="0.5"/>
+    <line x1="85" y1="60" x2="155" y2="190" stroke="#d2a8ff" stroke-width="1" opacity="0.4"/>
+    <line x1="85" y1="60" x2="225" y2="190" stroke="#d2a8ff" stroke-width="1" opacity="0.4"/>
+    <line x1="155" y1="60" x2="85" y2="190" stroke="#d2a8ff" stroke-width="1" opacity="0.4"/>
+    <line x1="155" y1="60" x2="155" y2="190" stroke="#d2a8ff" stroke-width="1" opacity="0.5"/>
+    <line x1="155" y1="60" x2="225" y2="190" stroke="#d2a8ff" stroke-width="1" opacity="0.4"/>
+    <line x1="225" y1="60" x2="85" y2="190" stroke="#d2a8ff" stroke-width="1" opacity="0.4"/>
+    <line x1="225" y1="60" x2="155" y2="190" stroke="#d2a8ff" stroke-width="1" opacity="0.4"/>
+    <line x1="225" y1="60" x2="225" y2="190" stroke="#d2a8ff" stroke-width="1" opacity="0.5"/>
+    <text x="175" y="235" text-anchor="middle" fill="#8b949e" font-size="11">Fast but O(n²) cost</text>
+
+    <!-- Divider -->
+    <line x1="340" y1="15" x2="340" y2="230" stroke="#30363d" stroke-width="1" stroke-dasharray="4"/>
+
+    <!-- Label (b) 2D Mesh -->
+    <text x="525" y="20" text-anchor="middle" fill="#3fb950" font-size="13" font-weight="700">(b) 2D Mesh</text>
+    <!-- Grid nodes -->
+    <!-- Row 0 -->
+    <circle cx="400" cy="60" r="14" fill="#1c2333" stroke="#3fb950" stroke-width="1.8"/>
+    <text x="400" y="64" text-anchor="middle" fill="#3fb950" font-size="10">P</text>
+    <circle cx="460" cy="60" r="14" fill="#1c2333" stroke="#3fb950" stroke-width="1.8"/>
+    <text x="460" y="64" text-anchor="middle" fill="#3fb950" font-size="10">P</text>
+    <circle cx="520" cy="60" r="14" fill="#1c2333" stroke="#3fb950" stroke-width="1.8"/>
+    <text x="520" y="64" text-anchor="middle" fill="#3fb950" font-size="10">P</text>
+    <circle cx="580" cy="60" r="14" fill="#1c2333" stroke="#3fb950" stroke-width="1.8"/>
+    <text x="580" y="64" text-anchor="middle" fill="#3fb950" font-size="10">P</text>
+    <!-- Row 1 -->
+    <circle cx="400" cy="120" r="14" fill="#1c2333" stroke="#3fb950" stroke-width="1.8"/>
+    <text x="400" y="124" text-anchor="middle" fill="#3fb950" font-size="10">P</text>
+    <circle cx="460" cy="120" r="14" fill="#1c2333" stroke="#3fb950" stroke-width="1.8"/>
+    <text x="460" y="124" text-anchor="middle" fill="#3fb950" font-size="10">P</text>
+    <circle cx="520" cy="120" r="14" fill="#1c2333" stroke="#3fb950" stroke-width="1.8"/>
+    <text x="520" y="124" text-anchor="middle" fill="#3fb950" font-size="10">P</text>
+    <circle cx="580" cy="120" r="14" fill="#1c2333" stroke="#3fb950" stroke-width="1.8"/>
+    <text x="580" y="124" text-anchor="middle" fill="#3fb950" font-size="10">P</text>
+    <!-- Row 2 -->
+    <circle cx="400" cy="180" r="14" fill="#1c2333" stroke="#3fb950" stroke-width="1.8"/>
+    <text x="400" y="184" text-anchor="middle" fill="#3fb950" font-size="10">P</text>
+    <circle cx="460" cy="180" r="14" fill="#1c2333" stroke="#3fb950" stroke-width="1.8"/>
+    <text x="460" y="184" text-anchor="middle" fill="#3fb950" font-size="10">P</text>
+    <circle cx="520" cy="180" r="14" fill="#1c2333" stroke="#3fb950" stroke-width="1.8"/>
+    <text x="520" y="184" text-anchor="middle" fill="#3fb950" font-size="10">P</text>
+    <circle cx="580" cy="180" r="14" fill="#1c2333" stroke="#3fb950" stroke-width="1.8"/>
+    <text x="580" y="184" text-anchor="middle" fill="#3fb950" font-size="10">P</text>
+    <!-- Mesh edges (horizontal) -->
+    <line x1="414" y1="60" x2="446" y2="60" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="474" y1="60" x2="506" y2="60" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="534" y1="60" x2="566" y2="60" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="414" y1="120" x2="446" y2="120" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="474" y1="120" x2="506" y2="120" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="534" y1="120" x2="566" y2="120" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="414" y1="180" x2="446" y2="180" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="474" y1="180" x2="506" y2="180" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="534" y1="180" x2="566" y2="180" stroke="#3fb950" stroke-width="1.5"/>
+    <!-- Mesh edges (vertical) -->
+    <line x1="400" y1="74" x2="400" y2="106" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="460" y1="74" x2="460" y2="106" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="520" y1="74" x2="520" y2="106" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="580" y1="74" x2="580" y2="106" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="400" y1="134" x2="400" y2="166" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="460" y1="134" x2="460" y2="166" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="520" y1="134" x2="520" y2="166" stroke="#3fb950" stroke-width="1.5"/>
+    <line x1="580" y1="134" x2="580" y2="166" stroke="#3fb950" stroke-width="1.5"/>
+    <text x="525" y="215" text-anchor="middle" fill="#8b949e" font-size="11">Scalable in cost AND performance</text>
+  </svg>
+  <div class="caption">Figure 3.2 — (a) Crossbar: every PE connects to every memory → fast but expensive. (b) 2D Mesh: each node connects only to its 4 neighbours → scales well.</div>
+</div>
+
+<!-- §3.1.1 -->
+<div class="section-header">
+  <span class="section-num">3.1.1</span>
+  <h2>Shared Memory Programming</h2>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h3>Variable Types</h3>
+    <ul class="notes-list">
+      <li><strong>Shared variable:</strong> readable &amp; writable by ANY thread</li>
+      <li><strong>Private variable:</strong> belongs to ONE thread only</li>
+      <li>Communication = implicit (just read/write shared vars)</li>
+    </ul>
+    <pre><span class="cm">// shared variable — all threads see this</span>
+<span class="kw">int</span> <span class="var">min_x</span> = INFINITY;
+
+<span class="cm">// private variable — thread-local copy</span>
+<span class="kw">int</span> <span class="var">my_x</span>;  <span class="cm">// each thread has its own</span></pre>
+  </div>
+  <div>
+    <div class="danger-box">
+      <div class="label">⚠️ Key Concept: Non-Determinism</div>
+      <p>When threads run at different speeds, they can <strong>finish in different orders</strong> — giving different outputs on different runs from the same input. This is non-determinism.</p>
+    </div>
+    <div class="danger-box">
+      <div class="label">🔴 Race Condition</div>
+      <p>Two+ threads try to update the <strong>same shared variable simultaneously</strong> → result is unpredictable/wrong. Fix: use a <strong>critical section</strong> (only one thread at a time).</p>
+    </div>
+  </div>
+</div>
+
+<!-- Examples 3.1.1 and 3.1.2 -->
+<div class="card" style="margin-top:4px">
+  <h3>Example 3.1.1 — Harmless Non-Determinism</h3>
+  <pre><span class="cm">// Thread 0: my_x = 5, Thread 1: my_x = 9</span>
+<span class="fn">printf</span>(<span class="str">"Thread %d &gt; my_x = %d\n"</span>, my_ID, my_x);
+
+<span class="cm">// Could print EITHER of these — both are "correct":</span>
+<span class="cm">// Thread 0 &gt; my_x = 5  then  Thread 1 &gt; my_x = 9</span>
+<span class="cm">// Thread 1 &gt; my_x = 9  then  Thread 0 &gt; my_x = 5</span></pre>
+  <p style="font-size:13px; color:var(--muted)">Since each thread just reads its own private variable, the output order doesn't matter — non-determinism is <em>harmless</em> here.</p>
+</div>
+
+<div class="card">
+  <h3>Example 3.1.2 — Dangerous Race Condition</h3>
+  <pre><span class="cm">// Both threads try to update shared min_x SIMULTANEOUSLY</span>
+<span class="cm">// Thread 0: my_x=5,  Thread 1: my_x=9</span>
+<span class="kw">if</span> ( <span class="var">my_x</span> &lt; <span class="var">min_x</span> )
+    <span class="var">min_x</span> = <span class="var">my_x</span>;   <span class="cm">// ← TWO threads updating one variable = DANGER</span>
+
+<span class="cm">// Fix: wrap in a critical section</span>
+<span class="cm">// #pragma omp critical</span>
+<span class="cm">// { if (my_x &lt; min_x) min_x = my_x; }</span></pre>
+  <p style="font-size:13px; color:var(--muted)">Both threads could read the old value of <code>min_x</code> before either writes → the second write clobbers the first → <mark>wrong answer</mark>. Serialise with a critical section.</p>
+</div>
+
+<!-- §3.1.2 -->
+<div class="section-header">
+  <span class="section-num">3.1.2</span>
+  <h2>Distributed Memory Programming</h2>
+</div>
+
+<div class="card">
+  <h3>Key Characteristics</h3>
+  <div class="grid-2">
+    <ul class="notes-list">
+      <li>Each process has <mark>only its local memory</mark></li>
+      <li>No shared address space — everything via <strong>messages</strong></li>
+      <li>Each process identified by its <strong>rank</strong></li>
+      <li>Communication is <mark>explicit</mark> (you call send/recv)</li>
+    </ul>
+    <ul class="notes-list">
+      <li><strong>MPI</strong> = most popular message-passing API</li>
+      <li><strong>Broadcast:</strong> 1 process → all processes (same data)</li>
+      <li><strong>Reduction:</strong> all processes → 1 result (e.g. sum)</li>
+      <li>Better for large-scale data problems</li>
+    </ul>
+  </div>
+</div>
+
+<div class="memory-box">
+  <div class="label">🧠 Remember: Shared vs Distributed</div>
+  <div style="font-size:18px; font-weight:800; color:var(--accent3); margin-bottom:8px">"Share = Implicit · Distribute = Explicit"</div>
+  <p>Shared memory: just read/write a variable — communication "happens automatically". Distributed memory: you must explicitly <strong>call send() and recv()</strong>.</p>
+</div>
+
+<!-- ============================= §3.2 ============================= -->
+<div class="section-header">
+  <span class="section-num">3.2</span>
+  <h2>Parallel Algorithm Design — DAMO Framework</h2>
+</div>
+
+<p style="color:var(--muted); margin-bottom:20px">
+  Four steps to parallelise any problem. Remember with <mark>D-A-M-O</mark>:
+  <strong>D</strong>ecompose, <strong>A</strong>ssign, <strong>M</strong>anage (Orchestrate), <strong>O</strong>ff-load (Map).
+</p>
+
+<!-- Figure 3.3 — DAMO pipeline diagram -->
+<div class="diagram-wrap">
+  <svg viewBox="0 0 760 120" xmlns="http://www.w3.org/2000/svg" style="max-width:760px;width:100%">
+    <defs>
+      <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+        <path d="M0,0 L0,6 L8,3 z" fill="#58a6ff"/>
+      </marker>
+    </defs>
+    <!-- Step boxes -->
+    <!-- D -->
+    <rect x="10" y="30" width="150" height="60" rx="10" fill="#1c2333" stroke="#58a6ff" stroke-width="2"/>
+    <text x="85" y="56" text-anchor="middle" fill="#58a6ff" font-size="14" font-weight="800">D</text>
+    <text x="85" y="74" text-anchor="middle" fill="#e6edf3" font-size="11">Decompose</text>
+    <text x="85" y="88" text-anchor="middle" fill="#8b949e" font-size="10">Break into fine tasks</text>
+    <line x1="160" y1="60" x2="178" y2="60" stroke="#58a6ff" stroke-width="2" marker-end="url(#arr)"/>
+    <!-- A -->
+    <rect x="185" y="30" width="150" height="60" rx="10" fill="#1c2333" stroke="#3fb950" stroke-width="2"/>
+    <text x="260" y="56" text-anchor="middle" fill="#3fb950" font-size="14" font-weight="800">A</text>
+    <text x="260" y="74" text-anchor="middle" fill="#e6edf3" font-size="11">Assign</text>
+    <text x="260" y="88" text-anchor="middle" fill="#8b949e" font-size="10">Tasks → Workers</text>
+    <line x1="335" y1="60" x2="353" y2="60" stroke="#58a6ff" stroke-width="2" marker-end="url(#arr)"/>
+    <!-- M -->
+    <rect x="360" y="30" width="180" height="60" rx="10" fill="#1c2333" stroke="#d2a8ff" stroke-width="2"/>
+    <text x="450" y="56" text-anchor="middle" fill="#d2a8ff" font-size="14" font-weight="800">M</text>
+    <text x="450" y="74" text-anchor="middle" fill="#e6edf3" font-size="11">Manage/Orchestrate</text>
+    <text x="450" y="88" text-anchor="middle" fill="#8b949e" font-size="10">Comm, Sync, Schedule</text>
+    <line x1="540" y1="60" x2="558" y2="60" stroke="#58a6ff" stroke-width="2" marker-end="url(#arr)"/>
+    <!-- O -->
+    <rect x="565" y="30" width="180" height="60" rx="10" fill="#1c2333" stroke="#ffa657" stroke-width="2"/>
+    <text x="655" y="56" text-anchor="middle" fill="#ffa657" font-size="14" font-weight="800">O</text>
+    <text x="655" y="74" text-anchor="middle" fill="#e6edf3" font-size="11">Off-load / Map</text>
+    <text x="655" y="88" text-anchor="middle" fill="#8b949e" font-size="10">Processes → Processors</text>
+  </svg>
+  <div class="caption">Figure 3.3 — The DAMO parallelisation pipeline. Each step builds on the last.</div>
+</div>
+
+<ul class="steps">
+  <li>
+    <div class="step-num">D</div>
+    <div class="step-content">
+      <h4>Decompose (Partition)</h4>
+      <p>Break the problem into <strong>fine-grained tasks</strong>. Goal: expose enough concurrency to keep all workers busy, but not so many tasks that management overhead dominates. Two types: <em>domain decomposition</em> (split data) and <em>functional decomposition</em> (split computation).</p>
+    </div>
+  </li>
+  <li>
+    <div class="step-num">A</div>
+    <div class="step-content">
+      <h4>Assign</h4>
+      <p>Map tasks to processes. Goal: <strong>balanced workload</strong> (load balancing) and minimal assignment overhead. Each process should have roughly n²/p tasks when p processes exist.</p>
+    </div>
+  </li>
+  <li>
+    <div class="step-num">M</div>
+    <div class="step-content">
+      <h4>Orchestrate (Manage / Communicate)</h4>
+      <p>Handle the necessary <strong>communication and synchronisation</strong>. Goals: reduce communication cost, preserve data locality, schedule tasks wisely, minimise parallelism overhead.</p>
+    </div>
+  </li>
+  <li>
+    <div class="step-num">O</div>
+    <div class="step-content">
+      <h4>Map (Off-load to Hardware)</h4>
+      <p>Assign processes to actual physical processors. <strong>Processes ≠ processors</strong> — you can have 8 processes on a 4-core machine (time-sharing/space-sharing). OS can handle this, or the program can control it directly.</p>
+    </div>
+  </li>
+</ul>
+
+<!-- ============================= §3.2.1 EXAMPLE 1 ============================= -->
+<div class="section-header">
+  <span class="section-num">3.2.1</span>
+  <h2>Example 1 — 2D Grid Summation + Speedup Analysis</h2>
+</div>
+
+<div class="card">
+  <h3>The Problem</h3>
+  <p style="font-size:14px; margin-bottom:10px">Phase 1: Apply an operation to every point in an n×n grid independently. Phase 2: Sum all n² grid values into a global sum.</p>
+  <div class="grid-2">
+    <div>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:8px"><strong>❌ Naive approach (bad concurrency):</strong></p>
+      <ul class="notes-list" style="font-size:13px">
+        <li>Phase 1 with p processes: time = n²/p ✅</li>
+        <li>Phase 2: <mark>serial</mark> global sum = time n² ❌</li>
+        <li>Total time = n²/p + n²</li>
+      </ul>
+    </div>
+    <div>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:8px"><strong>✅ Better approach (expose more concurrency):</strong></p>
+      <ul class="notes-list" style="font-size:13px">
+        <li>Phase 1: each process does n²/p ops → time n²/p</li>
+        <li>Phase 2: each process computes <strong>local sum</strong> → n²/p time</li>
+        <li>Then add p local sums → takes p time</li>
+        <li>Total time = n²/p + n²/p + p = 2n²/p + p</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- Speedup formulas -->
+<div class="card">
+  <h3>Speedup Formulas — Know These Cold!</h3>
+  <div class="grid-2">
+    <div>
+      <p style="font-size:12px; color:var(--muted); margin-bottom:6px">Naive (serial phase 2):</p>
+      <div class="formula-box">
+        s = 2n² / (n²/p + n²) = 2 / (1/p + 1)
+        <div class="note">Max speedup ≈ 2 even with infinite p! 😱</div>
+      </div>
+    </div>
+    <div>
+      <p style="font-size:12px; color:var(--muted); margin-bottom:6px">Better (parallel phase 2):</p>
+      <div class="formula-box">
+        s = 2n² / (2n²/p + p) = p × 2n² / (2n² + p²)
+        <div class="note">≈ linear in p when n ≫ p (almost perfect speedup)</div>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:12px; background:rgba(255,166,87,.07); border:1px solid rgba(255,166,87,.2); border-radius:8px; padding:12px 16px;">
+    <p style="font-size:13px; color:var(--accent4)">🔑 Key Lesson: <strong>Every serial bottleneck caps your speedup</strong> (Amdahl's Law). Exposing more concurrency in phase 2 was the fix.</p>
+  </div>
+</div>
+
+<!-- Figure 3.4 and 3.5 side by side diagrams -->
+<div class="grid-2">
+<div class="diagram-wrap">
+  <svg viewBox="0 0 260 260" xmlns="http://www.w3.org/2000/svg" style="max-width:260px;width:100%">
+    <text x="130" y="20" text-anchor="middle" fill="#58a6ff" font-size="13" font-weight="700">n×n Grid (Figure 3.4)</text>
+    <!-- Grid -->
+    <g transform="translate(25,30)">
+      <!-- Cells -->
+      <rect x="0" y="0" width="210" height="210" rx="4" fill="none" stroke="#30363d" stroke-width="1"/>
+      <!-- Row grid lines -->
+      <line x1="0" y1="42" x2="210" y2="42" stroke="#30363d" stroke-width="0.7"/>
+      <line x1="0" y1="84" x2="210" y2="84" stroke="#30363d" stroke-width="0.7"/>
+      <line x1="0" y1="126" x2="210" y2="126" stroke="#30363d" stroke-width="0.7"/>
+      <line x1="0" y1="168" x2="210" y2="168" stroke="#30363d" stroke-width="0.7"/>
+      <!-- Col grid lines -->
+      <line x1="42" y1="0" x2="42" y2="210" stroke="#30363d" stroke-width="0.7"/>
+      <line x1="84" y1="0" x2="84" y2="210" stroke="#30363d" stroke-width="0.7"/>
+      <line x1="126" y1="0" x2="126" y2="210" stroke="#30363d" stroke-width="0.7"/>
+      <line x1="168" y1="0" x2="168" y2="210" stroke="#30363d" stroke-width="0.7"/>
+      <!-- Coloured points at intersections -->
+      <circle cx="21" cy="21" r="6" fill="#58a6ff" opacity="0.8"/>
+      <circle cx="63" cy="21" r="6" fill="#58a6ff" opacity="0.8"/>
+      <circle cx="105" cy="21" r="6" fill="#3fb950" opacity="0.8"/>
+      <circle cx="147" cy="21" r="6" fill="#3fb950" opacity="0.8"/>
+      <circle cx="189" cy="21" r="6" fill="#d2a8ff" opacity="0.8"/>
+      <circle cx="21" cy="63" r="6" fill="#58a6ff" opacity="0.8"/>
+      <circle cx="63" cy="63" r="6" fill="#58a6ff" opacity="0.8"/>
+      <circle cx="105" cy="63" r="6" fill="#3fb950" opacity="0.8"/>
+      <circle cx="147" cy="63" r="6" fill="#3fb950" opacity="0.8"/>
+      <circle cx="189" cy="63" r="6" fill="#d2a8ff" opacity="0.8"/>
+      <circle cx="21" cy="105" r="6" fill="#ffa657" opacity="0.8"/>
+      <circle cx="63" cy="105" r="6" fill="#ffa657" opacity="0.8"/>
+      <circle cx="105" cy="105" r="6" fill="#ff7b72" opacity="0.8"/>
+      <circle cx="147" cy="105" r="6" fill="#ff7b72" opacity="0.8"/>
+      <circle cx="189" cy="105" r="6" fill="#e3b341" opacity="0.8"/>
+      <circle cx="21" cy="147" r="6" fill="#ffa657" opacity="0.8"/>
+      <circle cx="63" cy="147" r="6" fill="#ffa657" opacity="0.8"/>
+      <circle cx="105" cy="147" r="6" fill="#ff7b72" opacity="0.8"/>
+      <circle cx="147" cy="147" r="6" fill="#ff7b72" opacity="0.8"/>
+      <circle cx="189" cy="147" r="6" fill="#e3b341" opacity="0.8"/>
+      <circle cx="105" cy="189" r="6" fill="#d2a8ff" opacity="0.8"/>
+      <circle cx="147" cy="189" r="6" fill="#d2a8ff" opacity="0.8"/>
+      <!-- Labels -->
+      <text x="32" y="230" fill="#8b949e" font-size="10">P0</text>
+      <text x="95" y="230" fill="#8b949e" font-size="10">P1</text>
+      <text x="158" y="230" fill="#8b949e" font-size="10">P2</text>
+    </g>
+  </svg>
+  <div class="caption">Fig 3.4 — Partition grid into regions, one per process. Each colour = one process's tasks.</div>
+</div>
+<div class="diagram-wrap">
+  <svg viewBox="0 0 260 260" xmlns="http://www.w3.org/2000/svg" style="max-width:260px;width:100%">
+    <text x="130" y="18" text-anchor="middle" fill="#d2a8ff" font-size="12" font-weight="700">Impact of Concurrency (Fig 3.5)</text>
+    <!-- Axes -->
+    <line x1="40" y1="220" x2="240" y2="220" stroke="#8b949e" stroke-width="1.5"/>
+    <line x1="40" y1="220" x2="40" y2="30" stroke="#8b949e" stroke-width="1.5"/>
+    <text x="140" y="250" text-anchor="middle" fill="#8b949e" font-size="11">Number of Processes (p)</text>
+    <text x="14" y="130" text-anchor="middle" fill="#8b949e" font-size="11" transform="rotate(-90,14,130)">Speedup</text>
+    <!-- Ideal linear speedup -->
+    <polyline points="40,220 70,195 100,170 130,145 160,120 190,95 220,70" fill="none" stroke="#3fb950" stroke-width="1.5" stroke-dasharray="5"/>
+    <text x="225" y="68" fill="#3fb950" font-size="10">Ideal</text>
+    <!-- Good concurrency curve -->
+    <polyline points="40,220 70,193 100,165 130,138 160,113 190,92 220,75" fill="none" stroke="#58a6ff" stroke-width="2.5"/>
+    <text x="224" y="74" fill="#58a6ff" font-size="10">Better</text>
+    <!-- Bad (limited) concurrency curve -->
+    <polyline points="40,220 70,205 100,197 130,192 160,189 190,187 220,186" fill="none" stroke="#ff7b72" stroke-width="2.5"/>
+    <text x="224" y="188" fill="#ff7b72" font-size="10">Naive</text>
+    <!-- legend -->
+    <line x1="45" y1="30" x2="65" y2="30" stroke="#3fb950" stroke-width="1.5" stroke-dasharray="4"/>
+    <text x="68" y="34" fill="#8b949e" font-size="10">Ideal (linear)</text>
+    <line x1="45" y1="44" x2="65" y2="44" stroke="#58a6ff" stroke-width="2"/>
+    <text x="68" y="48" fill="#8b949e" font-size="10">Good concurrency</text>
+    <line x1="45" y1="58" x2="65" y2="58" stroke="#ff7b72" stroke-width="2"/>
+    <text x="68" y="62" fill="#8b949e" font-size="10">Serial bottleneck</text>
+  </svg>
+  <div class="caption">Fig 3.5 — Naive approach plateaus at speedup ≈ 2. Better concurrency achieves near-linear speedup.</div>
+</div>
+</div>
+
+<!-- ============================= §3.2.2 HISTOGRAM ============================= -->
+<div class="section-header">
+  <span class="section-num">3.2.2</span>
+  <h2>Example 2 — Parallel Histogram & Race Condition Fix</h2>
+</div>
+
+<div class="card">
+  <h3>The Problem Setup</h3>
+  <p style="font-size:14px; margin-bottom:10px">Given a large array of floats, compute a histogram (count values per bin).</p>
+  <pre><span class="cm">// Sequential version</span>
+<span class="kw">for</span> (i = <span class="num">0</span>; i &lt; data_count; i++) {
+    bin = <span class="fn">Find_bin</span>(data[i], ...);   <span class="cm">// which bin does this value go in?</span>
+    bin_count[bin]++;              <span class="cm">// ← INCREMENT that bin's counter</span>
+}</pre>
+  <p style="font-size:13px; color:var(--muted)">Example: A = [1.3, 2.9, 0.4, ...], 5 bins of width 1.0 → <code>bincount = [6, 3, 2, 3, 6]</code></p>
+</div>
+
+<div class="danger-box">
+  <div class="label">⚠️ The Parallelisation Problem</div>
+  <p>If Thread A and Thread B both process elements in the same bin, they'll both try to do <code>bin_count[bin]++</code> simultaneously. This is a classic <strong>race condition</strong> — the counter may only get incremented once instead of twice.</p>
+</div>
+
+<!-- Figure 3.6 and 3.7 diagrams -->
+<div class="grid-2">
+<div class="diagram-wrap">
+  <svg viewBox="0 0 300 260" xmlns="http://www.w3.org/2000/svg" style="max-width:300px;width:100%">
+    <text x="150" y="18" text-anchor="middle" fill="#ff7b72" font-size="12" font-weight="700">Fig 3.6 — Race Condition</text>
+    <!-- Threads -->
+    <rect x="20" y="30" width="90" height="35" rx="6" fill="#1c2333" stroke="#ff7b72" stroke-width="1.5"/>
+    <text x="65" y="52" text-anchor="middle" fill="#ff7b72" font-size="12" font-weight="700">Thread 0</text>
+    <rect x="190" y="30" width="90" height="35" rx="6" fill="#1c2333" stroke="#ff7b72" stroke-width="1.5"/>
+    <text x="235" y="52" text-anchor="middle" fill="#ff7b72" font-size="12" font-weight="700">Thread 1</text>
+    <!-- Shared bin_count -->
+    <rect x="95" y="130" width="110" height="50" rx="6" fill="#1c2333" stroke="#e3b341" stroke-width="2"/>
+    <text x="150" y="150" text-anchor="middle" fill="#e3b341" font-size="11" font-weight="700">bin_count[2]</text>
+    <text x="150" y="168" text-anchor="middle" fill="#e6edf3" font-size="13" font-weight="800">= ???</text>
+    <!-- Arrows both pointing to bin_count -->
+    <line x1="65" y1="65" x2="130" y2="130" stroke="#ff7b72" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="235" y1="65" x2="168" y2="130" stroke="#ff7b72" stroke-width="1.5" marker-end="url(#arr)"/>
+    <text x="150" y="210" text-anchor="middle" fill="#8b949e" font-size="11">Both read value=2</text>
+    <text x="150" y="225" text-anchor="middle" fill="#8b949e" font-size="11">Both write 3</text>
+    <text x="150" y="240" text-anchor="middle" fill="#ff7b72" font-size="11">Result: 3 (should be 4!)</text>
+    <defs>
+      <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+        <path d="M0,0 L0,6 L8,3 z" fill="#ff7b72"/>
+      </marker>
+    </defs>
+  </svg>
+  <div class="caption">Fig 3.6 — Both threads access the same bin → wrong count (race condition).</div>
+</div>
+<div class="diagram-wrap">
+  <svg viewBox="0 0 300 270" xmlns="http://www.w3.org/2000/svg" style="max-width:300px;width:100%">
+    <defs>
+      <marker id="arr2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+        <path d="M0,0 L0,6 L8,3 z" fill="#3fb950"/>
+      </marker>
+    </defs>
+    <text x="150" y="18" text-anchor="middle" fill="#3fb950" font-size="12" font-weight="700">Fig 3.7 — Fix: Local Copies</text>
+    <!-- Threads with LOCAL bin_counts -->
+    <rect x="10" y="30" width="110" height="60" rx="6" fill="#1c2333" stroke="#58a6ff" stroke-width="1.5"/>
+    <text x="65" y="50" text-anchor="middle" fill="#58a6ff" font-size="11" font-weight="700">Thread 0</text>
+    <text x="65" y="66" text-anchor="middle" fill="#8b949e" font-size="10">local_bin[0..4]</text>
+    <text x="65" y="80" text-anchor="middle" fill="#3fb950" font-size="10">= [3, 1, 1, 1, 3]</text>
+    <rect x="180" y="30" width="110" height="60" rx="6" fill="#1c2333" stroke="#58a6ff" stroke-width="1.5"/>
+    <text x="235" y="50" text-anchor="middle" fill="#58a6ff" font-size="11" font-weight="700">Thread 1</text>
+    <text x="235" y="66" text-anchor="middle" fill="#8b949e" font-size="10">local_bin[0..4]</text>
+    <text x="235" y="80" text-anchor="middle" fill="#3fb950" font-size="10">= [3, 2, 1, 2, 3]</text>
+    <!-- Reduction arrows -->
+    <line x1="65" y1="90" x2="130" y2="155" stroke="#3fb950" stroke-width="1.5" marker-end="url(#arr2)"/>
+    <line x1="235" y1="90" x2="170" y2="155" stroke="#3fb950" stroke-width="1.5" marker-end="url(#arr2)"/>
+    <text x="150" y="142" text-anchor="middle" fill="#e3b341" font-size="11">Reduction (add)</text>
+    <!-- Global bin_count -->
+    <rect x="80" y="158" width="140" height="50" rx="6" fill="#1c2333" stroke="#3fb950" stroke-width="2"/>
+    <text x="150" y="177" text-anchor="middle" fill="#3fb950" font-size="11" font-weight="700">global bin_count</text>
+    <text x="150" y="196" text-anchor="middle" fill="#e6edf3" font-size="12">[6, 3, 2, 3, 6] ✅</text>
+    <text x="150" y="235" text-anchor="middle" fill="#8b949e" font-size="11">Each thread updates only</text>
+    <text x="150" y="250" text-anchor="middle" fill="#8b949e" font-size="11">its own copy → no race!</text>
+  </svg>
+  <div class="caption">Fig 3.7 — Solution: local copies + single reduction at end. No races, correct result.</div>
+</div>
+</div>
+
+<div class="card">
+  <h3>Parallel Histogram — Full Solution Strategy</h3>
+  <pre><span class="cm">// STEP 1 — Each thread initialises its own local bin_counts</span>
+<span class="kw">int</span> <span class="var">local_bin_counts</span>[NUM_BINS] = {<span class="num">0</span>};
+
+<span class="cm">// STEP 2 — Each thread processes its assigned subset of data</span>
+<span class="kw">for</span> (i = my_start; i &lt; my_end; i++) {
+    bin = <span class="fn">Find_bin</span>(data[i]);
+    <span class="var">local_bin_counts</span>[bin]++;   <span class="cm">// update OWN copy — no race!</span>
+}
+
+<span class="cm">// STEP 3 — Aggregate into global (one process, or parallel addition)</span>
+<span class="kw">for</span> (b = <span class="num">0</span>; b &lt; NUM_BINS; b++) {
+    <span class="var">global_bin_count</span>[b] += <span class="var">local_bin_counts</span>[b];  <span class="cm">// serial: small bins</span>
+}
+<span class="cm">// If NUM_BINS is large → use parallel reduction here too</span></pre>
+</div>
+
+<!-- ============================= §3.3 SUMMARY ============================= -->
+<div class="section-header">
+  <span class="section-num">3.3</span>
+  <h2>Summary</h2>
+</div>
+
+<div class="card">
+  <h3>Chapter at a Glance</h3>
+  <div class="grid-2">
+    <ul class="notes-list">
+      <li>Shared memory = implicit comms via shared vars</li>
+      <li>Distributed memory = explicit send/recv messages</li>
+      <li>Non-determinism: different order → different output</li>
+      <li>Race condition: simultaneous shared var update → fix with critical section</li>
+    </ul>
+    <ul class="notes-list">
+      <li>DAMO: Decompose → Assign → Manage → Off-load</li>
+      <li>Serial bottleneck caps speedup (Amdahl)</li>
+      <li>More concurrency = better speedup</li>
+      <li>Local copies + reduction = race condition solution</li>
+    </ul>
+  </div>
+</div>
+
+<!-- Final master mnemonic -->
+<div class="memory-box">
+  <div class="label">🎓 Final Memory Tricks</div>
+  <ul>
+    <li><span>1</span> <strong>S.D.I.C.E.</strong> → Shared = Implicit, Distributed = Explicit (Communication)</li>
+    <li><span>2</span> <strong>DAMO</strong> → Decompose · Assign · Manage(Orchestrate) · Off-load(Map)</li>
+    <li><span>3</span> <strong>"Race kills pace"</strong> → race conditions produce wrong results; fix = critical section</li>
+    <li><span>4</span> <strong>"Local first, global last"</strong> → histogram trick: local copies → reduce at end</li>
+    <li><span>5</span> <strong>HyperMesh = Best of Both</strong> → Hypercube &amp; 2D Mesh: cost AND perf scalable</li>
+    <li><span>6</span> <strong>Speedup plateau</strong> → serial phase 2 in grid example caps speedup at 2; parallel phase = linear speedup</li>
+  </ul>
+</div>
+
+<!-- ============================= EXERCISES QUICK REF ============================= -->
+<div class="section-header">
+  <span class="section-num">3.4</span>
+  <h2>Exercise Answer Templates</h2>
+</div>
+
+<div class="card">
+  <h3>Matrix-Vector Multiply (Exercise 1)</h3>
+  <ul class="notes-list">
+    <li><strong>Decompose:</strong> each task = computing one y[i] = dot product of row i of A with vector b</li>
+    <li><strong>Assign:</strong> distribute rows among p processes (n/p rows each)</li>
+    <li><strong>Communicate:</strong> broadcast vector b to all processes (all need it)</li>
+    <li><strong>Map:</strong> one process per core; OS handles assignment</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h3>Red-Black Grid (Exercises 4 &amp; 5)</h3>
+  <div class="grid-2">
+    <!-- Red-black grid diagram -->
+    <div class="diagram-wrap" style="padding:14px">
+      <svg viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg" style="max-width:220px;width:100%">
+        <text x="110" y="16" text-anchor="middle" fill="#8b949e" font-size="11">Fig 3.9 — Red-Black Grid</text>
+        <!-- 5x5 grid -->
+        <g transform="translate(10,25)">
+          <!-- Row 0: R B R B R -->
+          <circle cx="20" cy="20" r="14" fill="#ff7b72" opacity="0.85"/>
+          <circle cx="60" cy="20" r="14" fill="#1c2333" stroke="#30363d" stroke-width="2"/>
+          <circle cx="100" cy="20" r="14" fill="#ff7b72" opacity="0.85"/>
+          <circle cx="140" cy="20" r="14" fill="#1c2333" stroke="#30363d" stroke-width="2"/>
+          <circle cx="180" cy="20" r="14" fill="#ff7b72" opacity="0.85"/>
+          <!-- Row 1: B R B R B -->
+          <circle cx="20" cy="60" r="14" fill="#1c2333" stroke="#30363d" stroke-width="2"/>
+          <circle cx="60" cy="60" r="14" fill="#ff7b72" opacity="0.85"/>
+          <circle cx="100" cy="60" r="14" fill="#1c2333" stroke="#30363d" stroke-width="2"/>
+          <circle cx="140" cy="60" r="14" fill="#ff7b72" opacity="0.85"/>
+          <circle cx="180" cy="60" r="14" fill="#1c2333" stroke="#30363d" stroke-width="2"/>
+          <!-- Row 2: R B R B R -->
+          <circle cx="20" cy="100" r="14" fill="#ff7b72" opacity="0.85"/>
+          <circle cx="60" cy="100" r="14" fill="#1c2333" stroke="#30363d" stroke-width="2"/>
+          <circle cx="100" cy="100" r="14" fill="#ff7b72" opacity="0.85"/>
+          <circle cx="140" cy="100" r="14" fill="#1c2333" stroke="#30363d" stroke-width="2"/>
+          <circle cx="180" cy="100" r="14" fill="#ff7b72" opacity="0.85"/>
+          <!-- Row 3: B R B R B -->
+          <circle cx="20" cy="140" r="14" fill="#1c2333" stroke="#30363d" stroke-width="2"/>
+          <circle cx="60" cy="140" r="14" fill="#ff7b72" opacity="0.85"/>
+          <circle cx="100" cy="140" r="14" fill="#1c2333" stroke="#30363d" stroke-width="2"/>
+          <circle cx="140" cy="140" r="14" fill="#ff7b72" opacity="0.85"/>
+          <circle cx="180" cy="140" r="14" fill="#1c2333" stroke="#30363d" stroke-width="2"/>
+          <!-- Row 4: R B R B R -->
+          <circle cx="20" cy="180" r="14" fill="#ff7b72" opacity="0.85"/>
+          <circle cx="60" cy="180" r="14" fill="#1c2333" stroke="#30363d" stroke-width="2"/>
+          <circle cx="100" cy="180" r="14" fill="#ff7b72" opacity="0.85"/>
+          <circle cx="140" cy="180" r="14" fill="#1c2333" stroke="#30363d" stroke-width="2"/>
+          <circle cx="180" cy="180" r="14" fill="#ff7b72" opacity="0.85"/>
+        </g>
+      </svg>
+      <div class="caption">Phase 1: update ALL red cells in parallel. Phase 2: update ALL black cells in parallel.</div>
+    </div>
+    <ul class="notes-list" style="font-size:13px">
+      <li><strong>Concurrency (Ex 4):</strong> Each column depends on previous column → only tasks in the same "wavefront" diagonal can run simultaneously</li>
+      <li><strong>Red-Black concurrency:</strong> All red cells are independent → run in parallel. Then all black cells → run in parallel.</li>
+      <li><strong>Assignment with P=4:</strong> Divide grid rows into 4 strips</li>
+      <li><strong>Sync needed:</strong> Barrier between Phase 1 (red) and Phase 2 (black)</li>
+      <li><strong>Communication:</strong> boundary row values exchanged between neighbouring processes</li>
+    </ul>
+  </div>
+</div>
+
+</div><!-- /container -->
+
+<div style="text-align:center; padding:40px; color:var(--muted); font-size:12px; border-top:1px solid var(--border)">
+  COMS3008A · Chapter 3 Study Notes · Generated for exam preparation
+</div>
+
+</body>
+</html>
